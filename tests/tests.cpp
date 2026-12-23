@@ -8,6 +8,7 @@
 #include "../src/app.hpp"
 #include "../src/game_texts.hpp"
 #include "../src/hash.hpp"
+#include "../src/tasks.hpp"
 
 using namespace nk;
 using json::Value;
@@ -72,6 +73,20 @@ void unit() {
     Limiter limiter(2, 1000);
     const bool two = limiter.allow("a", 0) && limiter.allow("a", 1) && !limiter.allow("a", 2);
     check("Ограничитель: третья попытка и новое окно", two && limiter.allow("b", 2) && limiter.allow("a", 1001));
+
+    const std::string today = "2026-12-24";
+    const std::vector<Task> none, tasks{{1, "Сменить пароль почты", "2026-12-23", false}, {2, "Позвонить в банк", "2026-12-24", false},
+        {3, "Новый ПАРОЛЬ для игр", "", false}, {4, "Проверить телефон", "2026-12-20", true}, {5, "Поговорить с бабушкой", "2027-01-05", false}};
+    const auto ids = [](const std::vector<Task>& list) { std::string s; for (const auto& t : list) s += std::to_string(t.id); return s; };
+    check("Дела: отбор по условию", ids(selectTasks(tasks, Show::All, today)) == "12345" && ids(selectTasks(tasks, Show::Open, today)) == "1235" && ids(selectTasks(tasks, Show::Done, today)) == "4");
+    check("Дела: просрочено вчерашнее, но не сегодняшнее и не выполненное", ids(selectTasks(tasks, Show::Late, today)) == "1");
+    check("Дела: поиск части слова без учёта регистра", ids(findTasks(tasks, "парол")) == "13" && ids(findTasks(tasks, "БАНК")) == "2" && ids(findTasks(tasks, "")) == "12345");
+    check("Дела: поиск без совпадений", findTasks(tasks, "самолёт").empty());
+    const auto c = countTasks(tasks, today);
+    check("Дела: подсчёт", c.total == 5 && c.open == 4 && c.late == 1 && c.done == 1);
+    const auto nearest = nearestTask(tasks, today);
+    check("Дела: ближайший срок", nearest && nearest->id == 2 && nearestTask(tasks, "2026-12-25")->id == 5 && !nearestTask(tasks, "2027-01-06"));
+    check("Дела: пустой список", selectTasks(none, Show::Open, today).empty() && findTasks(none, "а").empty() && countTasks(none, today).total == 0 && !nearestTask(none, today));
 
     std::vector<RatingRow> rows{{"а", 300, 0}, {"б", 300, 0}, {"в", 200, 0}};
     rank(rows);
@@ -251,6 +266,11 @@ void api() {
     const std::string task = "/api/tasks/" + std::to_string(one.data()["id"].integer(1, 1000, 0));
     check("Чужое дело не найдено: 404", two.call("PATCH", task, R"({"done":true})") == 404 && two.call("DELETE", task) == 404);
     check("Дело отмечено", one.call("PATCH", task, R"({"done":true})") == 200 && one.call("GET", "/api/tasks") == 200 && *one.data()["tasks"].items()[0]["done"].as<bool>());
+    one.call("POST", "/api/tasks", R"({"title":"Позвонить бабушке","due":"2027-01-12"})");
+    check("Список: поиск, счётчики и срок от сервера", one.call("POST", "/api/tasks/list", R"({"text":"ПАРОЛЬ","show":"done","today":"2027-01-11"})") == 200 && one.data()["tasks"].items().size() == 1 &&
+        one.data()["counts"]["all"].integer(0, 50, -1) == 2 && one.data()["counts"]["late"].integer(0, 50, -1) == 0 && one.data()["nearest"]["due"].text() == "2027-01-12");
+    check("Список: чужих дел не видно, без входа 401", two.call("POST", "/api/tasks/list", R"({"today":"2027-01-11"})") == 200 && two.data()["tasks"].items().empty() && two.data()["nearest"].isNull() && Client{app}.call("POST", "/api/tasks/list", R"({"today":"2027-01-11"})") == 401);
+    check("Список: неверный отбор и дата: 400", one.call("POST", "/api/tasks/list", R"({"show":"x","today":"2027-01-11"})") == 400 && one.call("POST", "/api/tasks/list", R"({"today":"2027-02-30"})") == 400);
     check("Номер карты в деле: 400", one.call("POST", "/api/tasks", R"({"title":"карта 1234 5678 9012 3456"})") == 400);
     check("Неверная дата: 400", one.call("POST", "/api/tasks", R"({"title":"дело","due":"2026-02-30"})") == 400);
 

@@ -58,6 +58,7 @@ private:
     http::Response signOut(const http::Request& r);
     http::Response me(const http::Request& r);
     http::Response removeMe(const http::Request& r);
+    http::Response listTasks(const http::Request& r);
     http::Response addTask(const http::Request& r);
     http::Response changeTask(const http::Request& r);
     http::Response startGame(const http::Request& r);

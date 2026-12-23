@@ -112,7 +112,7 @@ input:not([type=checkbox]){min-height:50px;border:2px solid var(--ink);border-ra
 .tasks .leaving{opacity:0;transform:translateX(60px)}.tasks label{display:flex;gap:14px;align-items:center;font-size:1.08rem;overflow-wrap:anywhere;min-width:0}
 .tasks input[type=checkbox]{width:30px;height:30px;flex:none;accent-color:var(--good)}.done label span{text-decoration:line-through;color:var(--soft)}
 .late{border-color:var(--red)!important}.late-mark{order:5;color:var(--red);grid-column:1/-1;font-size:.9rem}.remove{background:none;border:0;text-decoration:underline;min-height:44px}
-.progress{font-weight:600;font-size:1.15rem}.task-form{display:grid;grid-template-columns:1fr 220px auto;gap:14px;align-items:end}
+.progress{font-weight:600;font-size:1.15rem}.nearest:empty{display:none}.task-tools{display:grid;gap:14px;margin:18px 0}.task-tools[hidden],.ideas[hidden]{display:none}.task-tools .choice button{min-height:48px}.tasks .nothing{display:block}.task-form{display:grid;grid-template-columns:1fr 220px auto;gap:14px;align-items:end}
 .ideas{display:flex;flex-wrap:wrap;gap:10px}.ideas h2{width:100%;font-size:2rem}.ideas button{border:2px dashed var(--ink);background:none;border-radius:4px;padding:10px 14px;min-height:48px;text-align:left}.ideas button:hover{background:var(--sign)}
 .rating{list-style:none;padding:0;border-top:2px solid var(--rule)}.rating li{display:grid;grid-template-columns:64px minmax(90px,1fr) 2fr 70px;gap:14px;align-items:center;border-bottom:2px solid var(--rule);padding:12px 10px}
 .place{font:900 2.2rem/1 var(--head);color:var(--red)}.who{font-weight:600;overflow-wrap:anywhere}.bar{height:12px;background:#d8d3c6}.bar i{display:block;height:100%;background:var(--ink)}.rating b{text-align:right;font-size:1.2rem}.rating .me{background:var(--sign)}
@@ -159,5 +159,5 @@ html.large nav a{padding:10px 7px;font-size:.8rem}
  .score-list,.words{grid-template-columns:1fr 1fr}.tasks li{grid-template-columns:1fr auto}.tasks label{grid-column:1/-1}
  .rope{grid-template-columns:1fr;padding:0}.rope::before{left:50%;right:auto;top:0;bottom:0;width:5px;height:auto}.rope span{min-height:44px}
  .rating li{grid-template-columns:44px 1fr 60px}.bar{display:none}.result{flex-direction:column;align-items:start;gap:10px;padding:20px}
- .choice.small{grid-template-columns:1fr 1fr}}
+ .choice.small,.task-tools .choice{grid-template-columns:1fr 1fr}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after,::backdrop{animation:none!important;transition:none!important}.fish.one{left:10%}.fish.two{left:55%}.fish.three{left:80%}html{scroll-behavior:auto}}

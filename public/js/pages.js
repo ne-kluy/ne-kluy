@@ -68,22 +68,33 @@ const nice = d => d.split('-').reverse().join('.');
 export async function shield() {
   const page = h('div', { class: 'page' }, title('Моя защита', 'Личный список дел по безопасности. Его видите только вы.'));
   if (!state.nick) { page.append(needAccount('Чтобы список сохранился, нужен аккаунт: только ник и пароль.')); return page; }
-  const list = h('ul', { class: 'tasks' }), progress = h('p', { class: 'progress', 'aria-live': 'polite' });
+  const list = h('ul', { class: 'tasks' }), progress = h('p', { class: 'progress', 'aria-live': 'polite' }), nearest = h('p', { class: 'nearest' });
   const ideas = h('div', { class: 'ideas' });
   const name = h('input', { name: 'title', maxlength: 120, required: true, autocomplete: 'off', placeholder: 'Например: сменить пароль почты' });
   const due = h('input', { name: 'due', type: 'date', min: '2020-01-01', max: '2100-12-31' });
   const form = h('form', { class: 'task-form', onsubmit: e => { e.preventDefault(); add(name.value, due.value); } },
     field('Что сделать', name), field('Срок, если нужен', due), h('button', { class: 'button red' }, 'Добавить'));
-  let tasks = [];
+  let tasks = [], show = 'all', asked = 0, timer;
+  const search = h('input', { type: 'search', maxlength: 120, autocomplete: 'off', placeholder: 'Например: пароль', oninput: () => { clearTimeout(timer); timer = setTimeout(() => load().catch(e => toast(e.message)), 250); } });
+  const SHOWS = [['all', 'Все'], ['open', 'Осталось'], ['late', 'Просрочены'], ['done', 'Сделаны']];
+  const filters = SHOWS.map(([id]) => h('button', { type: 'button', onclick: () => act(async () => { show = id; }) }));
+  const tools = h('div', { class: 'task-tools' }, field('Найти дело', search), h('div', { class: 'choice', role: 'group', 'aria-label': 'Какие дела показать' }, filters));
   const act = async f => { try { await f(); await load(); return true; } catch (e) { toast(e.message); return false; } };
   async function add(t, d) {
-    try { await api('POST', '/tasks', { title: t, due: d }); form.reset(); form.querySelector('.error')?.remove(); await load(); }
+    try { await api('POST', '/tasks', { title: t, due: d }); form.reset(); form.querySelector('.error')?.remove(); search.value = ''; show = 'all'; await load(); }
     catch (e) { formError(form, e.message); }
   }
   async function load() {
-    tasks = (await api('GET', '/tasks')).tasks;
-    const done = tasks.filter(t => t.done).length;
-    progress.textContent = tasks.length ? `Сделано ${done} из ${tasks.length}` : 'Список пока пуст. Начните с одного дела.';
+    const turn = ++asked, text = search.value.trim();
+    const found = await api('POST', '/tasks/list', { text, show, today: today() });
+    if (turn !== asked) return;  // пока ждали, спросили заново
+    const { counts } = found, whole = !text && show === 'all';
+    tasks = found.tasks;
+    progress.textContent = counts.all ? `Сделано ${counts.done} из ${counts.all}` : 'Список пока пуст. Начните с одного дела.';
+    nearest.textContent = found.nearest ? `Ближайший срок: ${nice(found.nearest.due)}, «${found.nearest.title}»` : '';
+    tools.hidden = !counts.all;
+    filters.forEach((b, i) => { const [id, name] = SHOWS[i]; b.textContent = `${name}: ${counts[id]}`; b.setAttribute('aria-pressed', id === show); });
+    ideas.hidden = !whole;
     list.replaceChildren(...tasks.map(t => {
       const late = !t.done && t.due && t.due < today();
       const row = h('li', { class: t.done ? 'done' : '' },
@@ -93,12 +104,14 @@ export async function shield() {
         h('button', { class: 'remove', 'aria-label': 'Удалить: ' + t.title, onclick: async () => { row.classList.add('leaving'); await pause(220); if (!await act(() => api('DELETE', '/tasks/' + t.id))) row.classList.remove('leaving'); } }, 'Удалить'));
       return row;
     }));
+    if (!tasks.length && counts.all) list.append(h('li', { class: 'nothing' }, 'Таких дел нет.'));
+    if (!whole) return;
     const have = new Set(tasks.map(t => t.title));
     const left = TASKS.filter(t => !have.has(t));
     ideas.replaceChildren(left.length ? h('h2', {}, 'Готовые дела') : '', ...left.map(t => h('button', { onclick: () => add(t, '') }, '+ ' + t)));
   }
   await load();
-  page.append(progress, list, form, ideas, h('p', { class: 'checked' }, 'Не записывайте сюда пароли, номера карт и документов.'));
+  page.append(progress, nearest, tools, list, form, ideas, h('p', { class: 'checked' }, 'Не записывайте сюда пароли, номера карт и документов.'));
   return page;
 }
 

@@ -4,6 +4,7 @@
 #include <charconv>
 
 #include "hash.hpp"
+#include "tasks.hpp"
 
 namespace nk {
 namespace {
@@ -103,6 +104,15 @@ Value taskView(const Task& t) {
     return Object{{"id", t.id}, {"title", t.title}, {"due", t.due}, {"done", t.done}};
 }
 
+Show showFrom(const Value& v) {
+    const std::string s = v.text();
+    if (s.empty() || s == "all") return Show::All;
+    if (s == "open") return Show::Open;
+    if (s == "late") return Show::Late;
+    if (s == "done") return Show::Done;
+    throw ApiError{400, "Такого отбора нет"};
+}
+
 std::string cookieLine(const Request& r, const std::string& token, std::int64_t seconds) {
     std::string line = std::string(kCookie) + "=" + token + "; Path=/; HttpOnly; SameSite=Lax; Max-Age=" + std::to_string(seconds);
     if (r.header("x-forwarded-proto") == "https") line += "; Secure";
@@ -195,6 +205,7 @@ void App::routes() {
         for (const auto& t : store_.tasks(need(r).id)) list.push_back(taskView(t));
         return reply(Object{{"tasks", list}});
     });
+    router_.on("POST", "/api/tasks/list", to(&App::listTasks));
     router_.on("POST", "/api/tasks", to(&App::addTask));
     router_.on("PATCH", "/api/tasks/:id", to(&App::changeTask));
     router_.on("DELETE", "/api/tasks/:id", [this](const Request& r) {
@@ -321,6 +332,23 @@ Response App::removeMe(const Request& r) {
     Response out = reply(Object{{"ok", true}});
     out.headers.emplace_back("Set-Cookie", cookieLine(r, "", 0));
     return out;
+}
+
+// Слова поиска личные, поэтому они приходят в теле запроса, а не в адресе.
+Response App::listTasks(const Request& r) {
+    const Account a = need(r);
+    const Value in = body(r);
+    const std::string text = clean(in["text"].text()), today = in["today"].text();
+    if (letterCount(text) > 120) throw ApiError{400, "Сократите текст до 120 символов"};
+    if (!goodDate(today)) throw ApiError{400, "Проверьте дату"};
+    const auto all = store_.tasks(a.id);
+    const auto counts = countTasks(all, today);
+    const auto nearest = nearestTask(all, today);
+    Array list;
+    for (const auto& t : findTasks(selectTasks(all, showFrom(in["show"]), today), text)) list.push_back(taskView(t));
+    return reply(Object{{"tasks", list},
+                        {"counts", Object{{"all", counts.total}, {"open", counts.open}, {"late", counts.late}, {"done", counts.done}}},
+                        {"nearest", nearest ? taskView(*nearest) : Value()}});
 }
 
 Response App::addTask(const Request& r) {

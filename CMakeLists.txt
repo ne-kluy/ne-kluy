@@ -10,7 +10,7 @@ option(NK_POSTGRES "Хранить данные в PostgreSQL" OFF)
 
 find_package(Threads REQUIRED)
 add_library(site STATIC src/json.cpp src/hash.cpp src/http.cpp src/games.cpp src/game_texts.cpp
-  src/store_memory.cpp src/store_postgres.cpp src/app.cpp)
+  src/tasks.cpp src/store_memory.cpp src/store_postgres.cpp src/app.cpp)
 target_compile_options(site PUBLIC -Wall -Wextra)
 target_link_libraries(site PUBLIC Threads::Threads)
 if(WIN32)
