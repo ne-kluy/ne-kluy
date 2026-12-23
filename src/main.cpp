@@ -61,7 +61,8 @@ http::Response sendPage(const std::map<std::string, Page>& pages, const http::Re
     out.type = page.type;
     out.headers.emplace_back("ETag", page.tag);
     out.headers.emplace_back("Cache-Control", page.type == "font/woff2" ? "public, max-age=604800" : "no-cache");
-    if (r.header("if-none-match") == page.tag) out.status = 304;
+    // Прокси может добавить к метке W/, поэтому ищем её внутри заголовка.
+    if (r.header("if-none-match").find(page.tag) != std::string::npos) out.status = 304;
     else out.body = page.body;
     return out;
 }
